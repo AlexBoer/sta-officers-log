@@ -490,6 +490,7 @@ export async function useValue({ actor, valueItemId, useType } = {}) {
           reason,
           defaultValueId: valueItem.id,
           defaultValueState: valueState,
+          actorUuid: actor.uuid,
         });
         return true;
       } catch (err) {

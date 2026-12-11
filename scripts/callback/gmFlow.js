@@ -36,6 +36,7 @@ import {
   getPrimaryValueIdForLog,
 } from "../log/logMetadata.js";
 import { gainDetermination as _gainDetermination } from "../core/determination.js";
+import { postCallbackChoice } from "./chatMessage.js";
 
 export {
   gainDetermination,
@@ -533,6 +534,7 @@ async function orchestrateCallbackPrompt({
   }
 
   const missionLogId = getCurrentMissionLogIdForUser(targetUser.id);
+  const missionTitle = game.settings.get(MODULE_ID, "missionTitle");
 
   // Derive "already-targeted" logs from the actual callbackLink graph so we
   // don't rely on system.used / flags being perfectly up-to-date.
@@ -656,8 +658,19 @@ async function orchestrateCallbackPrompt({
     });
   }
 
-  // If there are no eligible logs after filtering, silently skip the prompt.
-  if (!filteredLogsPayload.length) return;
+  if (!filteredLogsPayload.length) {
+    if (warnOnNoLogs) {
+      ui.notifications.warn(
+        tf("sta-officers-log.warnings.noEligibleLogs", { user: targetUser.name }),
+      );
+    }
+    return;
+  }
+
+  const eligibleLogIds = new Set(filteredLogsPayload.map((log) => log.id));
+  const eligibleMissionNames = unusedLogs
+    .filter((log) => eligibleLogIds.has(log.id))
+    .map((log) => log.name);
 
   const valuesPayload = buildValuesPayload(
     actor,
@@ -731,6 +744,25 @@ async function orchestrateCallbackPrompt({
     app.render(true);
   });
 
+  if (response && ["yes", "no", "timeout"].includes(response.action)) {
+    try {
+      await postCallbackChoice({
+        actor,
+        targetUser,
+        missionLogId,
+        missionTitle,
+        valueId: dvi,
+        valueState: dvs,
+        action: response.action,
+        logId: response.logId,
+        eligibleMissionNames,
+      });
+    } catch (err) {
+      console.error(`${MODULE_ID} | Failed to send callback choice to GM`, err);
+      ui.notifications.error(t("sta-officers-log.callback.chatSendError"));
+    }
+  }
+
   if (!response || response.action !== "yes") {
     // Notify if player skipped, closed, or timed out on callback
     if (response?.action === "no") {
@@ -758,6 +790,9 @@ export async function sendCallbackPromptToUser(
     messageId = "",
     defaultValueId = "",
     defaultValueState = "positive",
+    actorUuid = "",
+    requiredMissionLogId = undefined,
+    requiredMissionTitle = undefined,
   } = {},
 ) {
   // Allow users to prompt themselves, and GMs to prompt other active users.
@@ -768,11 +803,29 @@ export async function sendCallbackPromptToUser(
   // Safety: only prompt connected users.
   if (!targetUser?.active) return;
 
-  const actor = targetUser.character;
+  if (
+    requiredMissionTitle !== undefined &&
+    (!hasActiveMission() ||
+      game.settings.get(MODULE_ID, "missionTitle") !== requiredMissionTitle ||
+      getCurrentMissionLogIdForUser(targetUser.id) !== requiredMissionLogId ||
+      hasUsedCallbackThisMission(targetUser.id))
+  ) {
+    ui.notifications.warn(t("sta-officers-log.callback.chatRepromptUnavailable"));
+    return;
+  }
+
+  const actor = actorUuid ? await fromUuid(actorUuid) : targetUser.character;
   if (!actor) {
     ui.notifications.warn(
       `${targetUser.name} has no assigned character (User Configuration → Character).`,
     );
+    return;
+  }
+  if (
+    actorUuid &&
+    (actor.type !== "character" || !actor.testUserPermission(targetUser, "OWNER"))
+  ) {
+    ui.notifications.warn(t("sta-officers-log.callback.chatRepromptUnavailable"));
     return;
   }
 
@@ -796,11 +849,15 @@ export async function sendCallbackPromptToUser(
           messageId,
           defaultValueId,
           defaultValueState,
+          actorUuid,
+          requiredMissionLogId,
+          requiredMissionTitle,
         },
       );
       console.debug("[sta-officers-log] socket call completed successfully");
     } catch (err) {
       console.error("[sta-officers-log] socket call failed:", err);
+      ui.notifications.error(t("sta-officers-log.callback.chatRepromptError"));
     }
     return;
   }

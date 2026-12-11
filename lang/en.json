@@ -1058,6 +1058,23 @@
       "noInvokedValues": "No invoked values recorded in this log.",
       "warnNoValue": "No value selected for callback.",
       "warnNoLog": "No log selected for callback.",
+      "chatChosen": "{player} made a Callback",
+      "chatUsage": {
+        "positive": "used positively",
+        "negative": "used negatively",
+        "challenged": "challenged"
+      },
+      "chatSkipped": "Callback skipped",
+      "chatTimeout": "Callback prompt timed out",
+      "chatEligibleMissions": "Eligible missions for callback:",
+      "chatUnknown": "Unknown",
+      "chatReprompt": "Re-prompt player",
+      "chatRepromptUnavailable": "Cannot re-prompt: the player, character, mission, or callback is no longer available.",
+      "chatRepromptError": "Could not re-prompt the player for a callback.",
+      "chatSendError": "Could not send the callback choice to the GM.",
+      "promptDecision": "{player} is deciding whether to make a callback.",
+      "promptNoGM": "No GM is connected to see that you are considering a callback.",
+      "promptNotifyError": "Could not notify the GM that you are considering a callback.",
       "bodyHtml": "<h2 style=\"text-align: center;\">LEVEL UP!</h2><div style=\"text-align: left;\"><p>Click a mission below to make a <strong>Callback</strong> to it! Callbacks link missions to previous ones where you were motivated by the same value.</p><p>When the mission is finished, <strong>you can choose a milestone advancement</strong> on the Development tab of your character sheet.</p><p><strong>You will also gain 1 Determination immediately.</strong></p></div>",
       "rewardHtml": "<h5>You made a callback!</h5>\n<ul>\n<li>+1 Determination.</li>\n<li>At the end of the mission, choose a new Milestone!</li>\n</ul>",
       "chooseLog": "Choose a previous mission below:"

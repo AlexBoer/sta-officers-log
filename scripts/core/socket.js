@@ -1,5 +1,5 @@
 import { MODULE_ID } from "./constants.js";
-import { t } from "./i18n.js";
+import { t, tf } from "./i18n.js";
 import { setValueChallenged } from "../values/values.js";
 import {
   isLogUsed,
@@ -19,7 +19,7 @@ import {
   sanitizeDirectiveText,
   setDirectiveChallenged,
 } from "../directives/directives.js";
-import { getUserIdForCharacterActor } from "./utils.js";
+import { escapeHTML, getUserIdForCharacterActor } from "./utils.js";
 
 function _hasEligibleCallbackTargetWithAnyInvokedDirective(
   actor,
@@ -90,6 +90,20 @@ export function initSocket({ CallbackRequestApp, pendingResponses }) {
   // Make it accessible to the player-side app
   game.staofficerslogSocket = moduleSocket;
 
+  moduleSocket.register("notifyCallbackDecision", (userId) => {
+    if (!game.user.isGM) return;
+    const user = game.users.get(userId);
+    if (!user) {
+      console.warn(`${MODULE_ID} | Callback prompt user not found:`, userId);
+      return;
+    }
+    ui.notifications.info(
+      tf("sta-officers-log.callback.promptDecision", {
+        player: escapeHTML(user.name),
+      }),
+    );
+  });
+
   // --- RPC: GM -> Player (show callback dialog) ---
   moduleSocket.register("showCallbackRequest", async (msg) => {
     if (game.user.id !== msg.targetUserId) return;
@@ -159,6 +173,9 @@ export function initSocket({ CallbackRequestApp, pendingResponses }) {
       messageId: msg?.messageId ?? "",
       defaultValueId: msg?.defaultValueId ?? "",
       defaultValueState: msg?.defaultValueState ?? "positive",
+      actorUuid: msg?.actorUuid ?? "",
+      requiredMissionLogId: msg?.requiredMissionLogId,
+      requiredMissionTitle: msg?.requiredMissionTitle,
     });
   });
 
@@ -344,6 +361,7 @@ export function initSocket({ CallbackRequestApp, pendingResponses }) {
             reason: "Value used",
             defaultValueId: valueItem.id,
             defaultValueState: valueState,
+            actorUuid: actor.uuid,
           },
         );
       }

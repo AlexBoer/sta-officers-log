@@ -7,6 +7,7 @@
 
 import { MODULE_ID } from "../core/constants.js";
 import { t } from "../core/i18n.js";
+import { getModuleSocket } from "../core/socket.js";
 import { isCallbackTargetCompatibleWithValue } from "./callbackEligibility.js";
 import { escapeHTML } from "../core/utils.js";
 
@@ -75,6 +76,25 @@ export class CallbackRequestApp extends Base {
       t("sta-officers-log.callback.title") ??
       "Making a callback"
     );
+  }
+
+  async _onFirstRender(context, options) {
+    await super._onFirstRender(context, options);
+    if (game.user.isGM) return;
+
+    if (!game.users.some((user) => user.isGM && user.active)) {
+      ui.notifications.warn(t("sta-officers-log.callback.promptNoGM"));
+      return;
+    }
+
+    try {
+      const socket = getModuleSocket();
+      if (!socket) throw new Error("Module socket is unavailable");
+      await socket.executeForAllGMs("notifyCallbackDecision", game.user.id);
+    } catch (err) {
+      console.error(`${MODULE_ID} | Failed to notify GMs of callback prompt`, err);
+      ui.notifications.error(t("sta-officers-log.callback.promptNotifyError"));
+    }
   }
 
   async _prepareContext(_options) {

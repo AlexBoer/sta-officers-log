@@ -873,6 +873,62 @@
   color: #fff;
 }
 
+/* Match the shared sta-utils blue chat card when sta-utils is unavailable. */
+.sta-officers-callback-card {
+  background: var(--card-bg, rgba(137, 207, 240, 0.08));
+  border: 2px solid var(--card-accent, #89cff0);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-family: "Antonio", "Roboto Condensed", sans-serif;
+}
+
+.sta-officers-callback-card h3 {
+  color: var(--card-accent, #89cff0);
+  font-family: "Antonio", "Roboto Condensed", sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 0 0 4px;
+  border: none;
+}
+
+.sta-officers-callback-card h3 i {
+  margin-right: 6px;
+}
+
+.sta-officers-callback-card p {
+  color: var(--card-text, rgba(255, 255, 255, 0.8));
+  font: 0.85rem/1.4 "Roboto Condensed", sans-serif;
+  margin: 0;
+}
+
+.sta-officers-callback-card ul {
+  margin: 0.3em 0 0.3em 1.2em;
+  padding: 0;
+}
+
+.sta-officers-callback-card li {
+  margin-bottom: 0.15em;
+  color: var(--card-text, rgba(255, 255, 255, 0.8));
+  font: 0.85rem "Roboto Condensed", sans-serif;
+}
+
+.sta-officers-callback-card .sta-callback-chat-value {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.sta-officers-callback-card .sta-callback-chat-value img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  border: 0;
+  flex: 0 0 auto;
+}
+
 /* Confirm button styling */
 .sta-callback-confirm-btn {
   width: 100%;
@@ -1583,8 +1639,20 @@
   margin-right: 0.4em;
 }
 
+/* Buttons are atomic inlines and cannot wrap, so lay the row out as flex with a hanging indent. */
+.tracker-container .sta-tracker-trait-item {
+  display: flex;
+  align-items: baseline;
+}
+
+.tracker-container .sta-tracker-trait-item::before {
+  flex: 0 0 auto;
+}
+
 .tracker-container .sta-tracker-trait-btn {
-  display: inline !important;
+  display: block !important;
+  flex: 1 1 0;
+  min-width: 0;
   margin: 0 !important;
   padding: 0 !important;
   border: 0 !important;
@@ -1595,14 +1663,17 @@
   color: inherit;
   font: inherit;
   line-height: inherit;
-  vertical-align: baseline;
-  height: calc(1rem * var(--sta-tracker-scale));
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto !important;
 }
 
 .tracker-container .sta-tracker-trait-hidden-icon {
   color: rgba(255, 255, 255, 0.6);
   margin-right: 0.35em;
   font-size: 0.85em;
+  flex: 0 0 auto;
 }
 
 .tracker-container .sta-tracker-traits-group + .sta-tracker-traits-group {

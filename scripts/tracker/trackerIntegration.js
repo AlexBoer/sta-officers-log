@@ -493,7 +493,7 @@ async function _listTraitItems(items, emptyLabel) {
           : `<i class="fas fa-eye-slash sta-tracker-trait-hidden-icon" aria-hidden="true" data-tooltip="${_escapeHtml(t("sta-officers-log.tracker.hiddenFromPlayers"))}"></i>`;
 
         return (
-          `<li class="sta-tracker-directive-item">` +
+          `<li class="sta-tracker-directive-item sta-tracker-trait-item">` +
           `${visibilityIcon}<button type="button" class="sta-tracker-trait-btn" data-action="openTraitSheet" data-uuid="${_escapeHtml(item.uuid)}"${tooltipAttributes}>${_escapeHtml(displayName)}</button>` +
           `</li>`
         );
