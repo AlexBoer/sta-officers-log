@@ -55,7 +55,7 @@
     {{/if}}
 
     {{#if traitsItemMode}}
-    <div class="sta-tracker-traits-group">
+    <div class="sta-tracker-traits-group" {{#if canMoveToScene}}data-trait-destination="scene"{{/if}}>
       <div class="sta-tracker-traits-subheader">
         <span>{{localize "sta-utils.launcher.traitsDialog.sceneTraits"}}</span>
         <button
@@ -71,7 +71,7 @@
       </div>
       {{{sceneTraitsHtml}}}
     </div>
-    <div class="sta-tracker-traits-group">
+    <div class="sta-tracker-traits-group" {{#if canMoveToWorld}}data-trait-destination="world"{{/if}}>
       <div class="sta-tracker-traits-subheader">
         <span>{{localize "sta-utils.launcher.traitsDialog.worldTraits"}}</span>
         <button

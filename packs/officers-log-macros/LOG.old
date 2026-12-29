@@ -1,3 +1,8 @@
-2026/12/11-14:56:49.636 6628 Recovering log #279
-2026/12/11-14:56:49.657 6628 Delete type=0 #279
-2026/12/11-14:56:49.657 6628 Delete type=3 #278
+2026/12/29-14:19:07.892 1874 Recovering log #287
+2026/12/29-14:19:07.900 1874 Delete type=0 #287
+2026/12/29-14:19:07.900 1874 Delete type=3 #286
+2026/12/29-16:23:54.067 6c80 Level-0 table #291: started
+2026/12/29-16:23:54.067 6c80 Level-0 table #291: 0 bytes OK
+2026/12/29-16:23:54.069 6c80 Delete type=0 #289
+2026/12/29-16:23:54.072 6c80 Manual compaction at level-0 from '!macros!33QU286bJ1JNIoGa' @ 72057594037927935 : 1 .. '!macros!wVu4vkqZ6sH1ftBN' @ 0 : 0; will stop at (end)
+2026/12/29-16:23:54.072 6c80 Manual compaction at level-1 from '!macros!33QU286bJ1JNIoGa' @ 72057594037927935 : 1 .. '!macros!wVu4vkqZ6sH1ftBN' @ 0 : 0; will stop at (end)

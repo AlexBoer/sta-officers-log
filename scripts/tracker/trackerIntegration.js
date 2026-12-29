@@ -409,14 +409,14 @@ function _getSceneTraitItems() {
 
   const actor = _getSceneTraitActor();
   if (!actor) return [];
-  return Array.from(actor.items ?? [])
+  return _sortTraitItems(Array.from(actor.items ?? [])
     .filter((item) => item?.type === "trait")
     .filter(
       (item) =>
         game.user?.isGM ||
         (item.getFlag(STA_UTILS_MODULE_ID, "visible") ?? true) !== false,
     )
-    .sort((a, b) => String(a.name ?? "").localeCompare(String(b.name ?? "")));
+  );
 }
 
 async function _getWorldTraitItems() {
@@ -425,14 +425,104 @@ async function _getWorldTraitItems() {
 
   const actor = await _getWorldTraitActor();
   if (!actor) return [];
-  return Array.from(actor.items ?? [])
+  return _sortTraitItems(Array.from(actor.items ?? [])
     .filter((item) => item?.type === "trait")
     .filter(
       (item) =>
         game.user?.isGM ||
         (item.getFlag(STA_UTILS_MODULE_ID, "visible") ?? true) !== false,
     )
-    .sort((a, b) => String(a.name ?? "").localeCompare(String(b.name ?? "")));
+  );
+}
+
+function _sortTraitItems(items) {
+  return [...items].sort((a, b) => {
+    const aOrder = a.getFlag(STA_UTILS_MODULE_ID, "traitOrder");
+    const bOrder = b.getFlag(STA_UTILS_MODULE_ID, "traitOrder");
+    return (Number.isFinite(aOrder) ? aOrder : Infinity) -
+      (Number.isFinite(bOrder) ? bOrder : Infinity) ||
+      String(a.name ?? "").localeCompare(String(b.name ?? ""));
+  });
+}
+
+function _moveTrait(items, source, target, after) {
+  const result = [...items];
+  if (source === target || !result.includes(source) || !result.includes(target)) return null;
+  result.splice(result.indexOf(source), 1);
+  result.splice(result.indexOf(target) + (after ? 1 : 0), 0, source);
+  return result.every((item, index) => item === items[index]) ? null : result;
+}
+
+async function _reorderTraitItems(sourceUuid, targetUuid, after) {
+  const [source, target] = await Promise.all([fromUuid(sourceUuid), fromUuid(targetUuid)]);
+  const actor = source?.parent;
+  if (!game.user?.isGM) return;
+  if (!actor?.isOwner || !target || target.parent?.uuid !== actor.uuid ||
+      source.type !== "trait" || target.type !== "trait") {
+    throw new Error("Cannot reorder traits from different or unavailable actors");
+  }
+  const items = _sortTraitItems(Array.from(actor.items).filter((item) => item.type === "trait"));
+  const ordered = _moveTrait(items, items.find((item) => item.id === source.id), items.find((item) => item.id === target.id), after);
+  if (ordered) await actor.updateEmbeddedDocuments("Item", ordered.map((item, index) => ({
+    _id: item.id,
+    "flags.sta-utils.traitOrder": index,
+  })));
+}
+
+// Standalone fallback when STA Utilities is not active.
+function _bindTraitReordering(root, onMove, onError) {
+  let dragged = null;
+  let marked = null;
+  const clear = () => {
+    marked?.classList.remove("trait-drop-before", "trait-drop-after");
+    marked = null;
+  };
+  root.querySelectorAll("[data-trait-list]").forEach((list) => {
+    list.addEventListener("dragstart", (event) => {
+      dragged = event.target.closest("[data-trait-key]");
+      if (dragged?.parentElement !== list) dragged = null;
+      if (dragged && list.dataset.traitList === "items") {
+        event.dataTransfer?.setData("text/plain", JSON.stringify({ type: "Item", uuid: dragged.dataset.traitKey }));
+      } else if (dragged) {
+        event.dataTransfer?.setData("application/x-sta-simple-trait", dragged.dataset.traitKey);
+      }
+    });
+    list.addEventListener("dragend", () => { dragged = null; clear(); });
+    list.addEventListener("dragover", (event) => {
+      const target = event.target.closest("[data-trait-key]");
+      if (!dragged || dragged.parentElement !== list || !target || target === dragged) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const after = event.clientY >= target.getBoundingClientRect().top + target.offsetHeight / 2;
+      clear();
+      marked = target;
+      target.classList.add(after ? "trait-drop-after" : "trait-drop-before");
+    });
+    list.addEventListener("dragleave", (event) => {
+      if (!list.contains(event.relatedTarget)) clear();
+    });
+    list.addEventListener("drop", (event) => {
+      const target = event.target.closest("[data-trait-key]");
+      if (!dragged || dragged.parentElement !== list || !target || target === dragged) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const after = event.clientY >= target.getBoundingClientRect().top + target.offsetHeight / 2;
+      const source = dragged;
+      dragged = null;
+      clear();
+      Promise.resolve(onMove(list.dataset.traitList, source.dataset.traitKey, target.dataset.traitKey, after)).catch(onError);
+    });
+    list.addEventListener("keydown", (event) => {
+      if (!event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+      const source = event.target.closest("[data-trait-key]");
+      if (!source || event.target !== source || source.parentElement !== list) return;
+      const after = event.key === "ArrowDown";
+      const target = after ? source.nextElementSibling : source.previousElementSibling;
+      if (!target?.dataset.traitKey) return;
+      event.preventDefault();
+      Promise.resolve(onMove(list.dataset.traitList, source.dataset.traitKey, target.dataset.traitKey, after)).catch(onError);
+    });
+  });
 }
 
 async function _ensureObserverOwnership(actor) {
@@ -466,7 +556,7 @@ async function _createTraitOnActor(actor, root) {
   created?.sheet?.render(true);
 }
 
-async function _listTraitItems(items, emptyLabel) {
+async function _listTraitItems(items, emptyLabel, scope) {
   if (!items.length) {
     return `<ul class="sta-tracker-directives-list"><li class="sta-tracker-directive-item sta-tracker-directive-empty">${_escapeHtml(emptyLabel)}</li></ul>`;
   }
@@ -493,14 +583,14 @@ async function _listTraitItems(items, emptyLabel) {
           : `<i class="fas fa-eye-slash sta-tracker-trait-hidden-icon" aria-hidden="true" data-tooltip="${_escapeHtml(t("sta-officers-log.tracker.hiddenFromPlayers"))}"></i>`;
 
         return (
-          `<li class="sta-tracker-directive-item sta-tracker-trait-item">` +
+          `<li class="sta-tracker-directive-item sta-tracker-trait-item"${game.user?.isGM ? ` draggable="true" tabindex="0" data-trait-key="${_escapeHtml(item.uuid)}" title="${_escapeHtml(t(game.staUtils?.transferTraitItem ? "sta-officers-log.tracker.moveTraitsHint" : "sta-officers-log.tracker.reorderTraitsHint"))}" aria-label="${_escapeHtml(displayName)}. ${_escapeHtml(t(game.staUtils?.transferTraitItem ? "sta-officers-log.tracker.moveTraitsHint" : "sta-officers-log.tracker.reorderTraitsHint"))}"` : ""}>` +
           `${visibilityIcon}<button type="button" class="sta-tracker-trait-btn" data-action="openTraitSheet" data-uuid="${_escapeHtml(item.uuid)}"${tooltipAttributes}>${_escapeHtml(displayName)}</button>` +
           `</li>`
         );
       }),
     )
   ).join("");
-  return `<ul class="sta-tracker-directives-list">${rows}</ul>`;
+  return `<ul class="sta-tracker-directives-list"${game.user?.isGM ? ` data-trait-list="items" data-trait-scope="${scope}"` : ""}>${rows}</ul>`;
 }
 
 function _listSimpleTraits(traits, emptyLabel) {
@@ -511,10 +601,10 @@ function _listSimpleTraits(traits, emptyLabel) {
   const rows = traits
     .map(
       (trait) =>
-        `<li class="sta-tracker-directive-item">${_escapeHtml(trait)}</li>`,
+        `<li class="sta-tracker-directive-item"${game.user?.isGM ? ` draggable="true" tabindex="0" data-trait-key="${_escapeHtml(trait)}" title="${_escapeHtml(t("sta-officers-log.tracker.reorderTraitsHint"))}" aria-label="${_escapeHtml(trait)}. ${_escapeHtml(t("sta-officers-log.tracker.reorderTraitsHint"))}"` : ""}>${_escapeHtml(trait)}</li>`,
     )
     .join("");
-  return `<ul class="sta-tracker-directives-list">${rows}</ul>`;
+  return `<ul class="sta-tracker-directives-list"${game.user?.isGM ? ' data-trait-list="simple"' : ""}>${rows}</ul>`;
 }
 
 const TRACKER_INFO_CONFIG = [
@@ -606,10 +696,10 @@ export async function installMissionDirectivesInStaTracker(root) {
       ? await Promise.resolve(_getWorldTraitItems())
       : [];
     const sceneTraitsHtml = traitsItemMode
-      ? await _listTraitItems(sceneTraitItems, "No scene traits yet.")
+      ? await _listTraitItems(sceneTraitItems, "No scene traits yet.", "scene")
       : "";
     const worldTraitsHtml = traitsItemMode
-      ? await _listTraitItems(worldTraitItems, "No world traits yet.")
+      ? await _listTraitItems(worldTraitItems, "No world traits yet.", "world")
       : "";
     const simpleTraitsHtml = traitsSimpleMode
       ? _listSimpleTraits(
@@ -639,6 +729,8 @@ export async function installMissionDirectivesInStaTracker(root) {
         simpleTraitsHtml,
         canCreateSceneTrait: Boolean(game.user?.isGM && sceneTraitActor),
         canCreateWorldTrait: Boolean(game.user?.isGM && worldTraitActor),
+        canMoveToScene: Boolean(game.user?.isGM && sceneTraitActor && game.staUtils?.transferTraitItem),
+        canMoveToWorld: Boolean(game.user?.isGM && worldTraitActor && game.staUtils?.transferTraitItem),
         sceneTraitsHtml,
         worldTraitsHtml,
       },
@@ -654,6 +746,25 @@ export async function installMissionDirectivesInStaTracker(root) {
     _layoutDirectivesSection(section);
     if (traitsItemMode) {
       _installTrackerTraitContextMenu(section, root);
+    }
+    if (game.user?.isGM) {
+      const bind = game.staUtils?.bindTraitReordering ?? _bindTraitReordering;
+      bind(section, async (kind, source, target, after) => {
+        if (kind === "simple") {
+          const ordered = (game.staUtils?.moveTrait ?? _moveTrait)(getSimpleTraits(), source, target, after);
+          if (ordered) await setSimpleTraits(ordered);
+        } else {
+          await (game.staUtils?.reorderTraitItems ?? _reorderTraitItems)(source, target, after);
+        }
+      }, (error) => {
+        console.error(`${MODULE_ID} | Failed to reorder traits`, error);
+        ui.notifications?.error?.(t("sta-officers-log.tracker.reorderTraitsFailed"));
+      }, async (source, from, to) => {
+        const sceneActor = _getSceneTraitActor();
+        const worldActor = await _getWorldTraitActor();
+        await game.staUtils.transferTraitItem(source, from === "scene" ? sceneActor : worldActor,
+          to === "scene" ? sceneActor : worldActor, to === "world");
+      });
     }
 
     // Attach event listeners
